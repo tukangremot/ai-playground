@@ -11,6 +11,6 @@ require (
 
 replace (
 	llm => ../../packages/llm
-	task-recommendation => ../../research/task-recommendation
+	task-recommendation => ../../modules/task-recommendation
 	tools => ../../packages/tools
 )
