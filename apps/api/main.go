@@ -60,6 +60,8 @@ func main() {
 	mux.HandleFunc("POST /api/recommend/bm25", handleRecommend(recommendation.FilterBM25))
 	mux.HandleFunc("POST /api/recommend/embedding", handleRecommend(recommendation.FilterEmbedding))
 	mux.HandleFunc("POST /api/recommend/router", handleRecommend(recommendation.FilterRouter))
+	mux.HandleFunc("POST /api/recommend/hybrid", handleRecommend(recommendation.FilterHybrid))
+	mux.HandleFunc("POST /api/recommend/bm25_deps", handleRecommend(recommendation.FilterBM25Deps))
 
 	addr := ":8080"
 	fmt.Printf("apps/api listening on %s\n", addr)

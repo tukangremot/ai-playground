@@ -13,6 +13,8 @@ const METHODS = [
   { id: "bm25", label: "BM25" },
   { id: "embedding", label: "Embedding" },
   { id: "router", label: "LLM Router" },
+  { id: "hybrid", label: "Hybrid (BM25+Router)" },
+  { id: "bm25_deps", label: "BM25 + Deps" },
 ] as const;
 
 interface LLMUsage {
@@ -217,9 +219,11 @@ export default function ComparePage() {
       {Object.keys(results).length > 0 && (
         <div
           style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(250px, 1fr))",
+            display: "flex",
             gap: 16,
+            overflowX: "auto",
+            paddingBottom: 12,
+            alignItems: "flex-start",
           }}
         >
           {METHODS.map((m) => {
@@ -257,6 +261,7 @@ export default function ComparePage() {
               <div
                 key={m.id}
                 style={{
+                  flex: "0 0 340px",
                   background: "#fff",
                   border: "1px solid #e5e7eb",
                   borderRadius: 12,

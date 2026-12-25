@@ -6,9 +6,10 @@ import (
 	"strings"
 )
 
-// CapabilitySpec describes a capability's name and its input/output structures.
+// CapabilitySpec describes a capability's name, HTTP/access method, and its input/output structures.
 type CapabilitySpec struct {
 	Name   string
+	Method string
 	Input  any
 	Output any
 }
@@ -37,7 +38,11 @@ func FormatToolList(t Tools) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "- Tool: %s\n", t.Name())
 	for _, cap := range t.Describe() {
-		fmt.Fprintf(&b, "  - Capability: %s\n", cap.Name)
+		if cap.Method != "" {
+			fmt.Fprintf(&b, "  - Capability: %s (%s)\n", cap.Name, cap.Method)
+		} else {
+			fmt.Fprintf(&b, "  - Capability: %s\n", cap.Name)
+		}
 		b.WriteString("    Input:\n")
 		writeTypeFields(&b, reflect.TypeOf(cap.Input), "      ")
 		b.WriteString("    Output:\n")

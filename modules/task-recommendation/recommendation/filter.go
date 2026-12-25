@@ -24,6 +24,8 @@ const (
 	FilterBM25      FilterMethod = "bm25"
 	FilterEmbedding FilterMethod = "embedding"
 	FilterRouter    FilterMethod = "router"
+	FilterHybrid    FilterMethod = "hybrid"
+	FilterBM25Deps  FilterMethod = "bm25_deps"
 )
 
 const defaultTopK = 6
@@ -66,6 +68,12 @@ func FilterTools(ctx context.Context, allTools []tools.Tools, instruction string
 		return res, nil, err
 	case FilterRouter:
 		return filterToolsRouter(ctx, allTools, instruction, llmClient, trace)
+	case FilterHybrid:
+		narrowed := filterToolsBM25(allTools, instruction, 10, trace)
+		return filterToolsRouter(ctx, narrowed, instruction, llmClient, trace)
+	case FilterBM25Deps:
+		bm25Tools := filterToolsBM25(allTools, instruction, defaultTopK, trace)
+		return expandDependencies(allTools, bm25Tools, trace), nil, nil
 	default:
 		return nil, nil, fmt.Errorf("unknown filter method: %s", method)
 	}
@@ -333,7 +341,11 @@ func filterToolsRouter(ctx context.Context, allTools []tools.Tools, instruction 
 	var list strings.Builder
 	for _, t := range allTools {
 		for _, c := range t.Describe() {
-			fmt.Fprintf(&list, "- %s.%s\n", t.Name(), c.Name)
+			if c.Method != "" {
+				fmt.Fprintf(&list, "- %s.%s (%s)\n", t.Name(), c.Name, c.Method)
+			} else {
+				fmt.Fprintf(&list, "- %s.%s\n", t.Name(), c.Name)
+			}
 		}
 	}
 
@@ -391,4 +403,57 @@ func filterToolsRouter(ctx context.Context, allTools []tools.Tools, instruction 
 		out = append(out, &filteredTool{base: t, caps: kept, schema: extractSchemaSuffix(t)})
 	}
 	return out, map[string]any{"router_llm_usage": res.Usage}, nil
+}
+
+var capabilityDeps = map[string][]string{
+	"update_stock":     {"get_item_list", "get_model_list"},
+	"update_price":     {"get_item_list", "get_model_list"},
+	"update_item":      {"get_item_list", "get_item_base_info"},
+	"get_order_detail": {"get_order_list"},
+	"ship_order":       {"get_order_list", "get_tracking_number"},
+	"execute":          {"inspect_database", "query"},
+}
+
+func expandDependencies(allTools []tools.Tools, filtered []tools.Tools, trace *[]DebugStep) []tools.Tools {
+	tStart := time.Now()
+	byToolAll := make(map[string]map[string]tools.CapabilitySpec, len(allTools))
+	for _, t := range allTools {
+		m := make(map[string]tools.CapabilitySpec)
+		for _, c := range t.Describe() {
+			m[c.Name] = c
+		}
+		byToolAll[t.Name()] = m
+	}
+
+	added := make(map[string][]string)
+	out := make([]tools.Tools, 0, len(filtered))
+	for _, t := range filtered {
+		caps := append([]tools.CapabilitySpec(nil), t.Describe()...)
+		have := make(map[string]bool, len(caps))
+		for _, c := range caps {
+			have[c.Name] = true
+		}
+		allMap := byToolAll[t.Name()]
+		for _, c := range t.Describe() {
+			for _, dep := range capabilityDeps[c.Name] {
+				if !have[dep] {
+					if spec, ok := allMap[dep]; ok {
+						caps = append(caps, spec)
+						have[dep] = true
+						added[t.Name()] = append(added[t.Name()], dep)
+					}
+				}
+			}
+		}
+		out = append(out, &filteredTool{base: t, caps: caps, schema: extractSchemaSuffix(t)})
+	}
+	if trace != nil {
+		*trace = append(*trace, DebugStep{
+			Function:   "expandDependencies",
+			Input:      map[string]any{"rules": len(capabilityDeps)},
+			Output:     map[string]any{"addedDependencies": added},
+			DurationMs: time.Since(tStart).Milliseconds(),
+		})
+	}
+	return out
 }
