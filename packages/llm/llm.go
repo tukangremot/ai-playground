@@ -30,6 +30,7 @@ type ChatResult struct {
 type Client interface {
 	Chat(ctx context.Context, prompt string) (string, error)
 	ChatWithUsage(ctx context.Context, prompt string) (ChatResult, error)
+	Embed(ctx context.Context, model string, inputs []string) ([][]float64, error)
 }
 
 // Config holds common settings for an LLM provider.
@@ -66,6 +67,72 @@ func newChatCompletionClient(cfg Config, defaultBaseURL, defaultModel string) *c
 		model:      model,
 		httpClient: httpClient,
 	}
+}
+
+type embedRequest struct {
+	Model string   `json:"model"`
+	Input []string `json:"input"`
+}
+
+type embedResponse struct {
+	Data []struct {
+		Index     int       `json:"index"`
+		Embedding []float64 `json:"embedding"`
+	} `json:"data"`
+	Error *struct {
+		Message string `json:"message"`
+	} `json:"error,omitempty"`
+}
+
+func (c *chatCompletionClient) Embed(ctx context.Context, model string, inputs []string) ([][]float64, error) {
+	if c.apiKey == "" {
+		return nil, fmt.Errorf("llm api key is required")
+	}
+	if model == "" {
+		model = "text-embedding-3-small"
+	}
+
+	body, err := json.Marshal(embedRequest{Model: model, Input: inputs})
+	if err != nil {
+		return nil, fmt.Errorf("marshal embed request: %w", err)
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+"/embeddings", bytes.NewReader(body))
+	if err != nil {
+		return nil, fmt.Errorf("create embed request: %w", err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+c.apiKey)
+
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("send embed request: %w", err)
+	}
+	defer resp.Body.Close()
+
+	raw, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("read embed response: %w", err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("embed status %d: %s", resp.StatusCode, string(raw))
+	}
+
+	var parsed embedResponse
+	if err := json.Unmarshal(raw, &parsed); err != nil {
+		return nil, fmt.Errorf("unmarshal embed response: %w", err)
+	}
+	if parsed.Error != nil && parsed.Error.Message != "" {
+		return nil, fmt.Errorf("embed error: %s", parsed.Error.Message)
+	}
+
+	out := make([][]float64, len(inputs))
+	for _, d := range parsed.Data {
+		if d.Index >= 0 && d.Index < len(out) {
+			out[d.Index] = d.Embedding
+		}
+	}
+	return out, nil
 }
 
 type chatMessage struct {

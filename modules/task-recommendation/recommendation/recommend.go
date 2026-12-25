@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 	"uuid"
 
 	"llm"
@@ -169,38 +170,107 @@ func inspectPostgresContext(ctx context.Context, pgClient *postgres.Client, sche
 	return strings.TrimRight(b.String(), "\n")
 }
 
+// DebugStep records a single function call's input, output, and duration.
+type DebugStep struct {
+	Function   string `json:"function"`
+	Input      any    `json:"input"`
+	Output     any    `json:"output"`
+	DurationMs int64  `json:"duration_ms"`
+}
+
 // RecommendResult holds the LLM response, usage metadata, and final prompt.
 type RecommendResult struct {
 	Content string
 	Usage   llm.Usage
 	Prompt  string
+	Debug   []DebugStep
 }
 
 // RecommendWithUsage runs task recommendation and returns content, LLM usage, and final prompt.
 func RecommendWithUsage(ctx context.Context, instruction string, selectedTools []string) (RecommendResult, error) {
-	task := &Task{
-		ID:              uuid.New(),
-		UserInstruction: instruction,
-		Tools:           buildTools(ctx, selectedTools),
-	}
+	return RecommendWithMethod(ctx, instruction, selectedTools, FilterNone)
+}
 
-	prompt, err := BuildPrompt(task, defaultPromptPath())
-	if err != nil {
-		return RecommendResult{}, err
-	}
+// RecommendWithMethod runs task recommendation after filtering tools with the specified method.
+func RecommendWithMethod(ctx context.Context, instruction string, selectedTools []string, method FilterMethod) (RecommendResult, error) {
+	var debug []DebugStep
 
 	llmClient := llm.NewOpenAI(llm.Config{
 		BaseURL: os.Getenv("OPENAI_BASE_URL"),
 		APIKey:  os.Getenv("OPENAI_API_KEY"),
 		Model:   os.Getenv("OPENAI_MODEL"),
 	})
+
+	t0 := time.Now()
+	allTools := buildTools(ctx, selectedTools, )
+	toolSummary := make(map[string]int, len(allTools))
+	for _, t := range allTools {
+		toolSummary[t.Name()] = len(t.Describe())
+	}
+	debug = append(debug, DebugStep{
+		Function:   "buildTools",
+		Input:      map[string]any{"selectedTools": selectedTools},
+		Output:     map[string]any{"capabilitiesByTool": toolSummary},
+		DurationMs: time.Since(t0).Milliseconds(),
+	})
+
+	t1 := time.Now()
+	filteredTools, filterMeta, err := FilterTools(ctx, allTools, instruction, method, llmClient, &debug)
+	if err != nil {
+		return RecommendResult{}, err
+	}
+	filteredSummary := make(map[string][]string, len(filteredTools))
+	for _, t := range filteredTools {
+		names := make([]string, 0, len(t.Describe()))
+		for _, c := range t.Describe() {
+			names = append(names, c.Name)
+		}
+		filteredSummary[t.Name()] = names
+	}
+	filterOut := map[string]any{"keptCapabilities": filteredSummary}
+	if filterMeta != nil {
+		filterOut["details"] = filterMeta
+	}
+	debug = append(debug, DebugStep{
+		Function:   fmt.Sprintf("FilterTools(%s)", method),
+		Input:      map[string]any{"instruction": instruction, "method": method, "tools": toolSummary},
+		Output:     filterOut,
+		DurationMs: time.Since(t1).Milliseconds(),
+	})
+
+	task := &Task{
+		ID:              uuid.New(),
+		UserInstruction: instruction,
+		Tools:           filteredTools,
+	}
+
+	t2 := time.Now()
+	prompt, err := BuildPrompt(task, defaultPromptPath())
+	if err != nil {
+		return RecommendResult{}, err
+	}
+	debug = append(debug, DebugStep{
+		Function:   "BuildPrompt",
+		Input:      map[string]any{"taskID": task.ID.String(), "toolsCount": len(filteredTools)},
+		Output:     map[string]any{"promptChars": len(prompt)},
+		DurationMs: time.Since(t2).Milliseconds(),
+	})
+
 	chatRes, err := llmClient.ChatWithUsage(ctx, prompt)
 	if err != nil {
 		return RecommendResult{}, err
 	}
+	debug = append(debug, DebugStep{
+		Function:   "llmClient.ChatWithUsage",
+		Input:      map[string]any{"promptChars": len(prompt), "prompt": prompt},
+		Output:     chatRes.Usage,
+		DurationMs: chatRes.Usage.DurationMs,
+	})
+
 	return RecommendResult{
 		Content: chatRes.Content,
 		Usage:   chatRes.Usage,
 		Prompt:  prompt,
+		Debug:   debug,
 	}, nil
 }

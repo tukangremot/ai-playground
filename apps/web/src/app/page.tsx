@@ -75,16 +75,28 @@ interface RecommendationResult {
   options: RecommendationOption[];
   llm_usage?: LLMUsage;
   prompt?: string;
+  filter_method?: string;
 }
+
+const FILTER_METHODS = [
+  { id: "none", label: "Baseline (None)" },
+  { id: "bm25", label: "BM25" },
+  { id: "embedding", label: "Embedding" },
+  { id: "router", label: "LLM Router" },
+] as const;
 
 export default function HomePage() {
   const [instruction, setInstruction] = useState(
     "Rekap data penjualan dari shopee ke database"
   );
-  const [selectedTools, setSelectedTools] = useState<string[]>(["shopee"]);
+  const [selectedTools, setSelectedTools] = useState<string[]>(["shopee", "postgres"]);
+  const [selectedMethod, setSelectedMethod] = useState<string>("all");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<RecommendationResult | null>(null);
+  const [comparison, setComparison] = useState<
+    Record<string, { data?: RecommendationResult; error?: string }>
+  >({});
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const [showPrompt, setShowPrompt] = useState(false);
 
@@ -102,17 +114,53 @@ export default function HomePage() {
     e.preventDefault();
     setLoading(true);
     setError(null);
+    setResult(null);
+    setComparison({});
     try {
-      const res = await fetch("/api/recommend", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ instruction, tools: selectedTools }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "Failed to generate recommendation");
+      const methodsToRun =
+        selectedMethod === "all"
+          ? FILTER_METHODS.map((m) => m.id)
+          : [selectedMethod];
+
+      const entries = await Promise.all(
+        methodsToRun.map(async (method) => {
+          try {
+            const res = await fetch("/api/recommend", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                instruction,
+                tools: selectedTools,
+                method,
+              }),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+              return [method, { error: data.error || `HTTP ${res.status}` }] as const;
+            }
+            return [method, { data: data as RecommendationResult }] as const;
+          } catch (err) {
+            return [
+              method,
+              { error: err instanceof Error ? err.message : "Unknown error" },
+            ] as const;
+          }
+        })
+      );
+
+      const nextComp: Record<string, { data?: RecommendationResult; error?: string }> = {};
+      for (const [m, val] of entries) {
+        nextComp[m] = val;
       }
-      setResult(data);
+      setComparison(nextComp);
+
+      const firstSuccess =
+        methodsToRun.map((m) => nextComp[m]?.data).find(Boolean) ?? null;
+      setResult(firstSuccess);
+      if (!firstSuccess) {
+        const firstErr = methodsToRun.map((m) => nextComp[m]?.error).find(Boolean);
+        if (firstErr) setError(firstErr);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unknown error");
     } finally {
@@ -204,6 +252,62 @@ export default function HomePage() {
           </div>
         </div>
 
+        <div style={{ marginBottom: 16 }}>
+          <label
+            style={{
+              display: "block",
+              fontWeight: 600,
+              marginBottom: 8,
+              fontSize: 14,
+            }}
+          >
+            Filter Method
+          </label>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button
+              type="button"
+              onClick={() => setSelectedMethod("all")}
+              style={{
+                padding: "6px 12px",
+                borderRadius: 8,
+                border:
+                  selectedMethod === "all"
+                    ? "1.5px solid #2563eb"
+                    : "1px solid #d1d5db",
+                background: selectedMethod === "all" ? "#eff6ff" : "#fff",
+                color: selectedMethod === "all" ? "#1d4ed8" : "#374151",
+                fontSize: 13,
+                fontWeight: 600,
+                cursor: "pointer",
+              }}
+            >
+              Compare All (4)
+            </button>
+            {FILTER_METHODS.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => setSelectedMethod(m.id)}
+                style={{
+                  padding: "6px 12px",
+                  borderRadius: 8,
+                  border:
+                    selectedMethod === m.id
+                      ? "1.5px solid #2563eb"
+                      : "1px solid #d1d5db",
+                  background: selectedMethod === m.id ? "#eff6ff" : "#fff",
+                  color: selectedMethod === m.id ? "#1d4ed8" : "#374151",
+                  fontSize: 13,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                }}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
         <button
           type="submit"
           disabled={loading || selectedTools.length === 0}
@@ -228,6 +332,92 @@ export default function HomePage() {
           </p>
         )}
       </form>
+
+      {Object.keys(comparison).length > 0 && (
+        <section
+          style={{
+            background: "#fff",
+            border: "1px solid #e5e7eb",
+            borderRadius: 12,
+            padding: 16,
+            marginBottom: 20,
+          }}
+        >
+          <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 10 }}>
+            LLM Consumption by Process
+          </div>
+          <div style={{ overflowX: "auto" }}>
+            <table
+              style={{
+                width: "100%",
+                borderCollapse: "collapse",
+                fontSize: 13,
+              }}
+            >
+              <thead>
+                <tr style={{ borderBottom: "1px solid #e5e7eb", textAlign: "left", color: "#4b5563" }}>
+                  <th style={{ padding: "8px 10px" }}>Method</th>
+                  <th style={{ padding: "8px 10px" }}>Prompt</th>
+                  <th style={{ padding: "8px 10px" }}>Completion</th>
+                  <th style={{ padding: "8px 10px" }}>Total</th>
+                  <th style={{ padding: "8px 10px" }}>Duration</th>
+                  <th style={{ padding: "8px 10px" }}>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {FILTER_METHODS.filter((m) => comparison[m.id]).map((m) => {
+                  const entry = comparison[m.id];
+                  const usage = entry.data?.llm_usage;
+                  const isActive = result === entry.data;
+                  return (
+                    <tr
+                      key={m.id}
+                      style={{
+                        borderBottom: "1px solid #f3f4f6",
+                        background: isActive ? "#eff6ff" : "transparent",
+                      }}
+                    >
+                      <td style={{ padding: "8px 10px", fontWeight: 600 }}>{m.label}</td>
+                      {entry.error ? (
+                        <td colSpan={4} style={{ padding: "8px 10px", color: "#dc2626" }}>
+                          {entry.error}
+                        </td>
+                      ) : (
+                        <>
+                          <td style={{ padding: "8px 10px" }}>{usage?.prompt_tokens ?? "-"}</td>
+                          <td style={{ padding: "8px 10px" }}>{usage?.completion_tokens ?? "-"}</td>
+                          <td style={{ padding: "8px 10px" }}>{usage?.total_tokens ?? "-"}</td>
+                          <td style={{ padding: "8px 10px" }}>{usage ? `${usage.duration_ms} ms` : "-"}</td>
+                        </>
+                      )}
+                      <td style={{ padding: "8px 10px" }}>
+                        {entry.data && (
+                          <button
+                            type="button"
+                            onClick={() => setResult(entry.data!)}
+                            style={{
+                              padding: "4px 10px",
+                              borderRadius: 6,
+                              border: "1px solid #d1d5db",
+                              background: isActive ? "#2563eb" : "#fff",
+                              color: isActive ? "#fff" : "#374151",
+                              fontSize: 12,
+                              fontWeight: 600,
+                              cursor: "pointer",
+                            }}
+                          >
+                            {isActive ? "Viewing" : "View"}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
 
       {result && (
         <section style={{ display: "grid", gap: 16 }}>

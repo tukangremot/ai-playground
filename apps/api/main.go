@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"task-recommendation/recommendation"
 )
@@ -12,37 +13,53 @@ import (
 func main() {
 	recommendation.LoadEnv(".env")
 
+	handleRecommend := func(method recommendation.FilterMethod) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			var body struct {
+				Instruction string   `json:"instruction"`
+				Tools       []string `json:"tools"`
+			}
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil || strings.TrimSpace(body.Instruction) == "" {
+				http.Error(w, `{"error":"instruction is required"}`, http.StatusBadRequest)
+				return
+			}
+
+			res, err := recommendation.RecommendWithMethod(r.Context(), body.Instruction, body.Tools, method)
+			if err != nil {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusInternalServerError)
+				_ = json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
+				return
+			}
+
+			tUnmarshal := time.Now()
+			var payload map[string]any
+			if err := json.Unmarshal([]byte(res.Content), &payload); err != nil {
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write([]byte(res.Content))
+				return
+			}
+			res.Debug = append(res.Debug, recommendation.DebugStep{
+				Function:   "api.unmarshalResponse",
+				Input:      map[string]any{"bytes": len(res.Content)},
+				Output:     map[string]any{"keys": len(payload)},
+				DurationMs: time.Since(tUnmarshal).Milliseconds(),
+			})
+			payload["llm_usage"] = res.Usage
+			payload["prompt"] = res.Prompt
+			payload["filter_method"] = method
+			payload["debug"] = res.Debug
+
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(payload)
+		}
+	}
+
 	mux := http.NewServeMux()
-	mux.HandleFunc("POST /api/recommend", func(w http.ResponseWriter, r *http.Request) {
-		var body struct {
-			Instruction string   `json:"instruction"`
-			Tools       []string `json:"tools"`
-		}
-		if err := json.NewDecoder(r.Body).Decode(&body); err != nil || strings.TrimSpace(body.Instruction) == "" {
-			http.Error(w, `{"error":"instruction is required"}`, http.StatusBadRequest)
-			return
-		}
-
-		res, err := recommendation.RecommendWithUsage(r.Context(), body.Instruction, body.Tools)
-		if err != nil {
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(http.StatusInternalServerError)
-			_ = json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
-			return
-		}
-
-		var payload map[string]any
-		if err := json.Unmarshal([]byte(res.Content), &payload); err != nil {
-			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write([]byte(res.Content))
-			return
-		}
-		payload["llm_usage"] = res.Usage
-		payload["prompt"] = res.Prompt
-
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(payload)
-	})
+	mux.HandleFunc("POST /api/recommend", handleRecommend(recommendation.FilterNone))
+	mux.HandleFunc("POST /api/recommend/bm25", handleRecommend(recommendation.FilterBM25))
+	mux.HandleFunc("POST /api/recommend/embedding", handleRecommend(recommendation.FilterEmbedding))
+	mux.HandleFunc("POST /api/recommend/router", handleRecommend(recommendation.FilterRouter))
 
 	addr := ":8080"
 	fmt.Printf("apps/api listening on %s\n", addr)

@@ -5,12 +5,19 @@ const ENGINE_URL =
 
 export async function POST(req: NextRequest) {
   const body = await req.json();
+  const method = typeof body.method === "string" ? body.method : "none";
+  const base = ENGINE_URL.replace(/\/$/, "");
+  const targetUrl =
+    method && method !== "none" ? `${base}/${encodeURIComponent(method)}` : base;
 
   try {
-    const res = await fetch(ENGINE_URL, {
+    const res = await fetch(targetUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      body: JSON.stringify({
+        instruction: body.instruction,
+        tools: body.tools,
+      }),
     });
 
     const data = await res.json();
