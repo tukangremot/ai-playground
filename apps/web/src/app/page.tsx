@@ -30,6 +30,12 @@ const AVAILABLE_TOOLS: ToolOption[] = [
       "ship_order",
     ],
   },
+  {
+    id: "postgres",
+    name: "PostgreSQL",
+    description: "Inspect schemas/tables/columns, run SELECT queries, and execute INSERT/UPDATE/DDL",
+    capabilities: ["inspect_database", "query", "execute"],
+  },
 ];
 
 interface RequiredTool {
@@ -44,6 +50,7 @@ interface RecommendationOption {
   user_friendly?: {
     title: string;
     explanation: string;
+    steps?: string[];
   };
   title: string;
   description: string;
@@ -67,6 +74,7 @@ interface RecommendationResult {
   recommendation_reason: string;
   options: RecommendationOption[];
   llm_usage?: LLMUsage;
+  prompt?: string;
 }
 
 export default function HomePage() {
@@ -78,6 +86,7 @@ export default function HomePage() {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<RecommendationResult | null>(null);
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+  const [showPrompt, setShowPrompt] = useState(false);
 
   const toggleExpand = (id: string) => {
     setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -117,8 +126,8 @@ export default function HomePage() {
         Task Recommendation Simulator
       </h1>
       <p style={{ color: "#4b5563", marginBottom: 24 }}>
-        Masukkan instruksi tugas dan pilih tools yang tersedia untuk melihat
-        rekomendasi tugas.
+        Enter a task instruction and select available tools to generate task
+        recommendations.
       </p>
 
       <form
@@ -136,14 +145,14 @@ export default function HomePage() {
             htmlFor="instruction"
             style={{ display: "block", fontWeight: 600, marginBottom: 8 }}
           >
-            Instruksi Tugas
+            Task Instruction
           </label>
           <textarea
             id="instruction"
             rows={3}
             value={instruction}
             onChange={(e) => setInstruction(e.target.value)}
-            placeholder="Contoh: Rekap data penjualan dari shopee ke database"
+            placeholder="Example: Summarize Shopee sales data into the database"
             style={{
               width: "100%",
               padding: 12,
@@ -254,6 +263,52 @@ export default function HomePage() {
               </span>
             </div>
           )}
+          {result.prompt && (
+            <div
+              style={{
+                background: "#fff",
+                border: "1px solid #e5e7eb",
+                borderRadius: 10,
+                padding: 14,
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => setShowPrompt((prev) => !prev)}
+                style={{
+                  background: "#f3f4f6",
+                  color: "#1f2937",
+                  border: "1px solid #d1d5db",
+                  padding: "6px 12px",
+                  borderRadius: 6,
+                  fontSize: 13,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                }}
+              >
+                {showPrompt ? "Hide Debug Prompt" : "Show Debug Prompt"}
+              </button>
+              {showPrompt && (
+                <pre
+                  style={{
+                    marginTop: 12,
+                    background: "#111827",
+                    color: "#f9fafb",
+                    padding: 14,
+                    borderRadius: 8,
+                    whiteSpace: "pre-wrap",
+                    fontSize: 12,
+                    lineHeight: 1.5,
+                    maxHeight: 420,
+                    overflowY: "auto",
+                  }}
+                >
+                  {result.prompt}
+                </pre>
+              )}
+            </div>
+          )}
+
           <div
             style={{
               background: "#ecfdf5",
@@ -263,7 +318,7 @@ export default function HomePage() {
             }}
           >
             <div style={{ fontWeight: 600, color: "#065f46", marginBottom: 4 }}>
-              Rekomendasi Utama ({result.recommended_option_id})
+              Main Recommendation ({result.recommended_option_id})
             </div>
             <div style={{ fontSize: 14, color: "#047857" }}>
               {result.recommendation_reason}
@@ -313,9 +368,39 @@ export default function HomePage() {
                 <p style={{ color: "#374151", marginBottom: 12 }}>
                   {opt.user_friendly?.explanation ?? opt.description}
                 </p>
+
+                {opt.user_friendly?.steps &&
+                  opt.user_friendly.steps.length > 0 && (
+                    <div style={{ marginBottom: 12 }}>
+                      <div
+                        style={{
+                          fontWeight: 600,
+                          fontSize: 13,
+                          marginBottom: 6,
+                        }}
+                      >
+                        How it works:
+                      </div>
+                      <ol
+                        style={{
+                          paddingLeft: 20,
+                          margin: 0,
+                          display: "grid",
+                          gap: 4,
+                          fontSize: 14,
+                          color: "#374151",
+                        }}
+                      >
+                        {opt.user_friendly.steps.map((step, idx) => (
+                          <li key={idx}>{step}</li>
+                        ))}
+                      </ol>
+                    </div>
+                  )}
+
                 {opt.missing_inputs && opt.missing_inputs.length > 0 && (
                   <div style={{ fontSize: 13, color: "#6b7280", marginBottom: 12 }}>
-                    <strong>Data yang perlu dilengkapi:</strong>{" "}
+                    <strong>Missing inputs:</strong>{" "}
                     {opt.missing_inputs.join(", ")}
                   </div>
                 )}
@@ -334,9 +419,7 @@ export default function HomePage() {
                     cursor: "pointer",
                   }}
                 >
-                  {expandedIds[opt.id]
-                    ? "Sembunyikan cara kerja"
-                    : "Lihat cara kerja"}
+                  {expandedIds[opt.id] ? "Hide Debug" : "Show Debug"}
                 </button>
 
                 {expandedIds[opt.id] && (
@@ -350,10 +433,11 @@ export default function HomePage() {
                       fontSize: 13,
                     }}
                   >
+
                     {opt.required_tools && opt.required_tools.length > 0 && (
                       <div>
                         <div style={{ fontWeight: 600, marginBottom: 6 }}>
-                          Alur Tools &amp; Capabilities:
+                          Tools &amp; Capabilities Flow:
                         </div>
                         <div style={{ display: "grid", gap: 8 }}>
                           {opt.required_tools.map((rt, idx) => (

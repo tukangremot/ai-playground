@@ -33,7 +33,11 @@ Respond with **valid JSON only** (no markdown code fences, no extra text) follow
       "id": "opt_1",
       "user_friendly": {
         "title": "Simple, non-technical task title for end users (in the same language as user_instruction)",
-        "explanation": "Clear, everyday-language explanation of what this task will do and what result the user will get, avoiding technical jargon (no API names, field names, or schemas)"
+        "explanation": "Clear, everyday-language explanation of what this task will do and what result the user will get, avoiding technical jargon (no API names, field names, or schemas)",
+        "steps": [
+          "Step 1 in plain, everyday language explaining how the task will run (no technical jargon)",
+          "Step 2 in plain, everyday language"
+        ]
       },
       "title": "Short descriptive title of the task option",
       "description": "What this option does and how it fulfills the user instruction",

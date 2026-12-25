@@ -15,14 +15,15 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /api/recommend", func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
-			Instruction string `json:"instruction"`
+			Instruction string   `json:"instruction"`
+			Tools       []string `json:"tools"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil || strings.TrimSpace(body.Instruction) == "" {
 			http.Error(w, `{"error":"instruction is required"}`, http.StatusBadRequest)
 			return
 		}
 
-		res, err := recommendation.RecommendWithUsage(r.Context(), body.Instruction)
+		res, err := recommendation.RecommendWithUsage(r.Context(), body.Instruction, body.Tools)
 		if err != nil {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusInternalServerError)
@@ -37,6 +38,7 @@ func main() {
 			return
 		}
 		payload["llm_usage"] = res.Usage
+		payload["prompt"] = res.Prompt
 
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(payload)
