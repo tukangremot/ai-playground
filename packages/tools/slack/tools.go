@@ -23,8 +23,8 @@ func (s *Slack) Name() string {
 // Describe returns the capabilities along with their input and output structures.
 func (s *Slack) Describe() []tools.CapabilitySpec {
 	return []tools.CapabilitySpec{
-		{Name: "list_channels", Method: "READ", Input: ListChannelsRequest{}, Output: ListChannelsResponse{}},
-		{Name: "send_message", Method: "WRITE", Input: SendMessageRequest{}, Output: SendMessageResponse{}},
+		{Name: "list_channels", Method: "READ", Description: "List public and private Slack channels in the workspace.", Tags: []string{"channels", "conversations"}, Input: ListChannelsRequest{}, Output: ListChannelsResponse{}},
+		{Name: "send_message", Method: "WRITE", Description: "Post a notification, summary, or report message to a Slack channel.", Tags: []string{"notify", "report", "chat"}, Input: SendMessageRequest{}, Output: SendMessageResponse{}},
 	}
 }
 

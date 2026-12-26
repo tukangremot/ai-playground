@@ -29,13 +29,13 @@ func (p *Postgres) Name() string {
 // Describe returns the capabilities along with their input and output structures.
 func (p *Postgres) Describe() []tools.CapabilitySpec {
 	return []tools.CapabilitySpec{
-		{Name: "inspect_database", Method: "READ", Input: InspectDatabaseRequest{}, Output: InspectDatabaseResponse{}},
-		{Name: "query", Method: "READ", Input: QueryRequest{}, Output: QueryResponse{}},
-		{Name: "execute", Method: "WRITE", Input: ExecuteRequest{}, Output: ExecuteResponse{}},
-		{Name: "insert", Method: "WRITE", Input: ExecuteRequest{}, Output: ExecuteResponse{}},
-		{Name: "update", Method: "WRITE", Input: ExecuteRequest{}, Output: ExecuteResponse{}},
-		{Name: "delete", Method: "WRITE", Input: ExecuteRequest{}, Output: ExecuteResponse{}},
-		{Name: "upsert", Method: "WRITE", Input: UpsertRequest{}, Output: UpsertResponse{}},
+		{Name: "inspect_database", Method: "READ", Description: "Inspect PostgreSQL schemas, tables, and column definitions.", Tags: []string{"schema", "metadata", "columns"}, Input: InspectDatabaseRequest{}, Output: InspectDatabaseResponse{}},
+		{Name: "query", Method: "READ", Description: "Run a read-only SQL SELECT query to fetch rows from PostgreSQL tables.", Tags: []string{"select", "read", "report"}, Input: QueryRequest{}, Output: QueryResponse{}},
+		{Name: "execute", Method: "WRITE", Description: "Execute a raw SQL statement or DDL command against PostgreSQL.", Tags: []string{"sql", "ddl"}, Input: ExecuteRequest{}, Output: ExecuteResponse{}},
+		{Name: "insert", Method: "WRITE", Description: "Insert new rows into a PostgreSQL table.", Tags: []string{"create", "append"}, Input: ExecuteRequest{}, Output: ExecuteResponse{}},
+		{Name: "update", Method: "WRITE", Description: "Update existing rows in a PostgreSQL table.", Tags: []string{"modify", "inventory"}, Input: ExecuteRequest{}, Output: ExecuteResponse{}},
+		{Name: "delete", Method: "WRITE", Description: "Delete rows from a PostgreSQL table.", Tags: []string{"remove", "cleanup"}, Input: ExecuteRequest{}, Output: ExecuteResponse{}},
+		{Name: "upsert", Method: "WRITE", Description: "Insert or update PostgreSQL rows on conflict without creating duplicates.", Tags: []string{"sync", "deduplicate", "on_conflict"}, Input: UpsertRequest{}, Output: UpsertResponse{}},
 	}
 }
 

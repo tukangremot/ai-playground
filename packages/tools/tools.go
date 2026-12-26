@@ -6,12 +6,14 @@ import (
 	"strings"
 )
 
-// CapabilitySpec describes a capability's name, HTTP/access method, and its input/output structures.
+// CapabilitySpec describes a capability's name, HTTP/access method, description, tags, and its input/output structures.
 type CapabilitySpec struct {
-	Name   string
-	Method string
-	Input  any
-	Output any
+	Name        string
+	Method      string
+	Description string
+	Tags        []string
+	Input       any
+	Output      any
 }
 
 // Tools is the interface implemented by all tool integrations.

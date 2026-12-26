@@ -1,0 +1,4 @@
+Translate the following user instruction from any language into concise English, and append relevant English technical keywords/synonyms (e.g., orders, order_list, order_detail, escrow, payment, inventory, stock, upsert, query, send_message, report) to improve tool capability search.
+Return ONLY a single line of plain text containing the English translation followed by the keywords.
+
+{{USER_INSTRUCTION}}

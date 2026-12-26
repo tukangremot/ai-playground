@@ -23,9 +23,9 @@ func (n *Notion) Name() string {
 // Describe returns the capabilities along with their input and output structures.
 func (n *Notion) Describe() []tools.CapabilitySpec {
 	return []tools.CapabilitySpec{
-		{Name: "search", Method: "READ", Input: SearchRequest{}, Output: SearchResponse{}},
-		{Name: "query_database", Method: "READ", Input: QueryDatabaseRequest{}, Output: QueryDatabaseResponse{}},
-		{Name: "create_page", Method: "WRITE", Input: CreatePageRequest{}, Output: CreatePageResponse{}},
+		{Name: "search", Method: "READ", Description: "Search Notion pages and databases by title or keyword.", Tags: []string{"docs", "wiki"}, Input: SearchRequest{}, Output: SearchResponse{}},
+		{Name: "query_database", Method: "READ", Description: "Query entries and properties from a Notion database.", Tags: []string{"notion_db", "records"}, Input: QueryDatabaseRequest{}, Output: QueryDatabaseResponse{}},
+		{Name: "create_page", Method: "WRITE", Description: "Create a new Notion page or document.", Tags: []string{"publish", "doc"}, Input: CreatePageRequest{}, Output: CreatePageResponse{}},
 	}
 }
 
