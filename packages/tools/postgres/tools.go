@@ -29,9 +29,12 @@ func (p *Postgres) Name() string {
 // Describe returns the capabilities along with their input and output structures.
 func (p *Postgres) Describe() []tools.CapabilitySpec {
 	return []tools.CapabilitySpec{
-		{Name: "inspect_database", Input: InspectDatabaseRequest{}, Output: InspectDatabaseResponse{}},
-		{Name: "query", Input: QueryRequest{}, Output: QueryResponse{}},
-		{Name: "execute", Input: ExecuteRequest{}, Output: ExecuteResponse{}},
+		{Name: "inspect_database", Method: "READ", Input: InspectDatabaseRequest{}, Output: InspectDatabaseResponse{}},
+		{Name: "query", Method: "READ", Input: QueryRequest{}, Output: QueryResponse{}},
+		{Name: "execute", Method: "WRITE", Input: ExecuteRequest{}, Output: ExecuteResponse{}},
+		{Name: "insert", Method: "WRITE", Input: ExecuteRequest{}, Output: ExecuteResponse{}},
+		{Name: "update", Method: "WRITE", Input: ExecuteRequest{}, Output: ExecuteResponse{}},
+		{Name: "delete", Method: "WRITE", Input: ExecuteRequest{}, Output: ExecuteResponse{}},
 	}
 }
 

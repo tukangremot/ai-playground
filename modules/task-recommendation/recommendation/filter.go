@@ -412,6 +412,9 @@ var capabilityDeps = map[string][]string{
 	"get_order_detail": {"get_order_list"},
 	"ship_order":       {"get_order_list", "get_tracking_number"},
 	"execute":          {"inspect_database", "query"},
+	"insert":           {"inspect_database", "query"},
+	"update":           {"inspect_database", "query"},
+	"delete":           {"inspect_database", "query"},
 }
 
 func expandDependencies(allTools []tools.Tools, filtered []tools.Tools, trace *[]DebugStep) []tools.Tools {
