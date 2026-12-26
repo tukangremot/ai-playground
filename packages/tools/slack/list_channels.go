@@ -37,5 +37,8 @@ func (c *Client) ListChannels(ctx context.Context, req ListChannelsRequest) (*Li
 	if err := c.doRequest(ctx, http.MethodGet, path, nil, &resp); err != nil {
 		return nil, err
 	}
+	if !resp.OK {
+		return nil, fmt.Errorf("slack api error: %s", resp.Error)
+	}
 	return &resp, nil
 }

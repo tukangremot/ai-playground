@@ -2,6 +2,7 @@ package slack
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 )
 
@@ -24,6 +25,9 @@ func (c *Client) SendMessage(ctx context.Context, req SendMessageRequest) (*Send
 	var resp SendMessageResponse
 	if err := c.doRequest(ctx, http.MethodPost, "/chat.postMessage", req, &resp); err != nil {
 		return nil, err
+	}
+	if !resp.OK {
+		return nil, fmt.Errorf("slack api error: %s", resp.Error)
 	}
 	return &resp, nil
 }

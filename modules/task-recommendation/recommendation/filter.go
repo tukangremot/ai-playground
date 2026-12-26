@@ -24,6 +24,7 @@ type FilterMethod string
 const (
 	FilterNone                 FilterMethod = "none"
 	FilterBM25                 FilterMethod = "bm25"
+	FilterBM25Translated       FilterMethod = "bm25_translated"
 	FilterBM25Enriched         FilterMethod = "bm25_enriched"
 	FilterBM25QE               FilterMethod = "bm25_qe"
 	FilterBM25EnrichedRouter   FilterMethod = "bm25_enriched_router"
@@ -68,6 +69,8 @@ func FilterTools(ctx context.Context, allTools []tools.Tools, instruction string
 	case FilterNone, "":
 		return allTools, nil, nil
 	case FilterBM25:
+		return filterToolsBM25(allTools, instruction, defaultTopK, trace), nil, nil
+	case FilterBM25Translated:
 		enInstruction := translateToEnglish(ctx, llmClient, instruction, trace)
 		return filterToolsBM25(allTools, enInstruction, defaultTopK, trace), nil, nil
 	case FilterBM25Enriched:
@@ -233,9 +236,9 @@ var queryExpansionMap = map[string][]string{
 	"penghasilan": {"escrow", "revenue", "income", "fees"},
 	"pendapatan": {"escrow", "revenue", "income", "fees"},
 	"pembayaran": {"payment", "escrow", "transactions"},
-	"rekap":      {"retrieve", "fetch", "list", "query", "upsert", "reporting"},
-	"sinkron":    {"sync", "upsert", "query", "on_conflict"},
-	"sinkronisasi": {"sync", "upsert", "query", "on_conflict"},
+	"rekap":        {"retrieve", "fetch", "list", "reporting"},
+	"sinkron":      {"sync", "upsert", "on_conflict"},
+	"sinkronisasi": {"sync", "upsert", "on_conflict"},
 	"duplikat":   {"upsert", "on_conflict", "deduplicate"},
 	"duplicates": {"upsert", "on_conflict", "deduplicate"},
 	"produk":     {"item_list", "item_base_info", "products", "catalog"},
@@ -245,8 +248,8 @@ var queryExpansionMap = map[string][]string{
 	"orders":     {"order_list", "order_detail", "transactions"},
 	"payment":    {"escrow", "get_escrow_detail", "fees"},
 	"escrow":     {"get_escrow_detail", "payment", "fees", "revenue"},
-	"warehouse":  {"postgres", "query", "upsert", "insert"},
-	"database":   {"postgres", "query", "upsert", "insert", "inspect_database"},
+	"warehouse":    {"postgres", "query"},
+	"database":     {"postgres", "query", "inspect_database"},
 	"report":     {"query", "send_message", "reporting"},
 	"laporan":    {"query", "send_message", "reporting"},
 }
@@ -402,11 +405,9 @@ func filterToolsBM25WithConfig(allTools []tools.Tools, instruction string, cfg b
 			Output: map[string]any{
 				"candidate_scores":        scoreDebug,
 				"filtered_out_zero_score": zeroFiltered,
+				"no_match":                len(out) == 0,
 			},
 		})
-	}
-	if len(out) == 0 {
-		return allTools
 	}
 	return out
 }
@@ -735,11 +736,9 @@ func filterToolsRouter(ctx context.Context, allTools []tools.Tools, instruction 
 			Output: map[string]any{
 				"router_selected": routerSelected,
 				"router_rejected": routerRejected,
+				"no_match":        len(out) == 0,
 			},
 		})
-	}
-	if len(out) == 0 {
-		out = allTools
 	}
 	return out, map[string]any{"router_llm_usage": res.Usage}, nil
 }

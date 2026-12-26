@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"task-recommendation/eval"
 	"task-recommendation/recommendation"
 )
 
@@ -62,6 +63,32 @@ func main() {
 	mux.HandleFunc("POST /api/recommend/router", handleRecommend(recommendation.FilterRouter))
 	mux.HandleFunc("POST /api/recommend/hybrid", handleRecommend(recommendation.FilterHybrid))
 	mux.HandleFunc("POST /api/recommend/bm25_deps", handleRecommend(recommendation.FilterBM25Deps))
+
+	mux.HandleFunc("GET /api/benchmarks", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(eval.DefaultBenchmarks())
+	})
+
+	mux.HandleFunc("POST /api/evaluate", func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			BenchmarkID          string   `json:"benchmark_id"`
+			SelectedCapabilities []string `json:"selected_capabilities"`
+			TotalTokens          int      `json:"total_tokens"`
+			DurationMs           int64    `json:"duration_ms"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.BenchmarkID == "" {
+			http.Error(w, `{"error":"benchmark_id is required"}`, http.StatusBadRequest)
+			return
+		}
+		for _, tc := range eval.DefaultBenchmarks() {
+			if tc.ID == body.BenchmarkID {
+				w.Header().Set("Content-Type", "application/json")
+				_ = json.NewEncoder(w).Encode(eval.Evaluate(body.SelectedCapabilities, tc, body.TotalTokens, body.DurationMs))
+				return
+			}
+		}
+		http.Error(w, `{"error":"benchmark not found"}`, http.StatusNotFound)
+	})
 
 	addr := ":8080"
 	fmt.Printf("apps/api listening on %s\n", addr)
