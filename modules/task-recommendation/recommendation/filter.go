@@ -397,10 +397,14 @@ func filterToolsRouter(ctx context.Context, allTools []tools.Tools, instruction 
 			}
 		}
 		if len(kept) == 0 {
-			kept = t.Describe()
+			log.Printf("filter[router]: tool=%s skipped (0 selected)", t.Name())
+			continue
 		}
 		log.Printf("filter[router]: tool=%s kept=%d/%d", t.Name(), len(kept), len(t.Describe()))
 		out = append(out, &filteredTool{base: t, caps: kept, schema: extractSchemaSuffix(t)})
+	}
+	if len(out) == 0 {
+		out = allTools
 	}
 	return out, map[string]any{"router_llm_usage": res.Usage}, nil
 }

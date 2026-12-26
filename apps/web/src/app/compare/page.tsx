@@ -6,6 +6,8 @@ import Link from "next/link";
 const AVAILABLE_TOOLS = [
   { id: "shopee", name: "Shopee" },
   { id: "postgres", name: "PostgreSQL" },
+  { id: "slack", name: "Slack" },
+  { id: "notion", name: "Notion" },
 ];
 
 const METHODS = [

@@ -13,8 +13,10 @@ import (
 
 	"llm"
 	"tools"
+	"tools/notion"
 	"tools/postgres"
 	"tools/shopee"
+	"tools/slack"
 )
 
 // Task represents a raw incoming task before recommendation.
@@ -121,6 +123,16 @@ func buildTools(ctx context.Context, selected []string) []tools.Tools {
 			}
 		}
 		list = append(list, pgTool)
+	}
+	if all || want["slack"] {
+		list = append(list, slack.NewSlack(slack.NewClient(slack.Config{
+			BotToken: os.Getenv("SLACK_BOT_TOKEN"),
+		})))
+	}
+	if all || want["notion"] {
+		list = append(list, notion.NewNotion(notion.NewClient(notion.Config{
+			APIKey: os.Getenv("NOTION_API_KEY"),
+		})))
 	}
 	return list
 }

@@ -13,6 +13,7 @@ Your goal is to analyze the user's instruction against the available tools, thei
 1. **Understand the Objective**: Clarify what the user wants to achieve and what the final deliverable or state should be.
 2. **Map Capabilities to Sub-tasks**:
    - Identify which tools and capabilities are needed.
+   - **Only include tools that are actually needed**: Do not force or include a selected/available tool in `required_tools` or task options if it is not relevant to the user's instruction.
    - Determine the correct execution order and data dependencies (e.g., when output attributes from one capability are required as input attributes for another).
 3. **Validate Input & Output Attributes**:
    - List required vs. optional input attributes for each selected capability.

@@ -35,6 +35,7 @@ func (p *Postgres) Describe() []tools.CapabilitySpec {
 		{Name: "insert", Method: "WRITE", Input: ExecuteRequest{}, Output: ExecuteResponse{}},
 		{Name: "update", Method: "WRITE", Input: ExecuteRequest{}, Output: ExecuteResponse{}},
 		{Name: "delete", Method: "WRITE", Input: ExecuteRequest{}, Output: ExecuteResponse{}},
+		{Name: "upsert", Method: "WRITE", Input: UpsertRequest{}, Output: UpsertResponse{}},
 	}
 }
 
@@ -65,6 +66,7 @@ func NewPostgres(client *Client) tools.Tools {
 			"inspect_database": wrapCapability(client.InspectDatabase),
 			"query":            wrapCapability(client.Query),
 			"execute":          wrapCapability(client.Execute),
+			"upsert":           wrapCapability(client.Upsert),
 		},
 	}
 }

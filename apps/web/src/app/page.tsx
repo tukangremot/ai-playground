@@ -34,7 +34,19 @@ const AVAILABLE_TOOLS: ToolOption[] = [
     id: "postgres",
     name: "PostgreSQL",
     description: "Inspect schemas/tables/columns, run SELECT queries, and execute INSERT/UPDATE/DDL",
-    capabilities: ["inspect_database", "query", "execute"],
+    capabilities: ["inspect_database", "query", "execute", "upsert"],
+  },
+  {
+    id: "slack",
+    name: "Slack",
+    description: "List channels and send messages to Slack",
+    capabilities: ["list_channels", "send_message"],
+  },
+  {
+    id: "notion",
+    name: "Notion",
+    description: "Search workspace, query databases, and create pages",
+    capabilities: ["search", "query_database", "create_page"],
   },
 ];
 
